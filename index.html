@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>霓虹跳跃 - 超级上瘾</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #000;
+            min-height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+        
+        #gameCanvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #2a1a3a 100%);
+        }
+        
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        .hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+        
+        .score-display {
+            background: rgba(0, 255, 255, 0.2);
+            padding: 10px 20px;
+            border-radius: 15px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #00ffff;
+            border: 2px solid #00ffff;
+            text-shadow: 0 0 10px #00ffff;
+        }
+        
+        .combo-display {
+            background: rgba(255, 0, 255, 0.2);
+            padding: 10px 20px;
+            border-radius: 15px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #ff00ff;
+            border: 2px solid #ff00ff;
+            text-shadow: 0 0 10px #ff00ff;
+        }
+        
+        .coins-display {
+            background: rgba(255, 215, 0, 0.2);
+            padding: 10px 20px;
+            border-radius: 15px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #ffd700;
+            border: 2px solid #ffd700;
+            text-shadow: 0 0 10px #ffd700;
+        }
+        
+        .high-score {
+            position: absolute;
+            top: 70px;
+            left: 20px;
+            background: rgba(255, 0, 0, 0.3);
+            padding: 8px 15px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #ff4444;
+            border: 2px solid #ff4444;
+        }
+        
+        .combo-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            font-weight: bold;
+            color: #ff00ff;
+            text-shadow: 0 0 20px #ff00ff;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        
+        .combo-indicator.active {
+            opacity: 1;
+            animation: comboFlash 0.5s ease-out;
+        }
+        
+        @keyframes comboFlash {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            50% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        
+        .start-screen, .game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            z-index: 100;
+        }
+        
+        .game-title {
+            font-size: 48px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #00ffff 0%, #ff00ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+            margin-bottom: 15px;
+            animation: titleGlow 2s infinite;
+        }
+        
+        @keyframes titleGlow {
+            0%, 100% { filter: drop-shadow(0 0 10px rgba(0, 255, 255, 0.8)); }
+            50% { filter: drop-shadow(0 0 20px rgba(255, 0, 255, 0.8)); }
+        }
+        
+        .game-subtitle {
+            font-size: 18px;
+            color: #00ffff;
+            margin-bottom: 40px;
+            text-align: center;
+            line-height: 1.6;
+        }
+        
+        .start-btn {
+            background: linear-gradient(135deg, #00ffff 0%, #ff00ff 100%);
+            border: none;
+            padding: 20px 60px;
+            border-radius: 30px;
+            font-size: 28px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.6);
+            transition: all 0.3s ease;
+            pointer-events: auto;
+            text-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+        }
+        
+        .start-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 30px rgba(255, 0, 255, 0.8);
+        }
+        
+        .game-over-title {
+            font-size: 42px;
+            font-weight: bold;
+            color: #ff4444;
+            text-shadow: 0 0 20px #ff4444;
+            margin-bottom: 20px;
+        }
+        
+        .final-score {
+            font-size: 32px;
+            color: #00ffff;
+            margin-bottom: 15px;
+            text-shadow: 0 0 15px #00ffff;
+        }
+        
+        .final-combo {
+            font-size: 28px;
+            color: #ff00ff;
+            margin-bottom: 15px;
+            text-shadow: 0 0 15px #ff00ff;
+        }
+        
+        .earned-coins {
+            font-size: 24px;
+            color: #ffd700;
+            margin-bottom: 30px;
+            text-shadow: 0 0 15px #ffd700;
+        }
+        
+        .game-over-btns {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        .restart-btn, .menu-btn {
+            background: linear-gradient(135deg, #00ffff 0%, #00ccff 100%);
+            border: none;
+            padding: 15px 40px;
+            border-radius: 25px;
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.6);
+            transition: all 0.3s ease;
+            pointer-events: auto;
+            text-shadow: 0 0 5px rgba(0, 0, 0, 0.8);
+        }
+        
+        .menu-btn {
+            background: linear-gradient(135deg, #ff00ff 0%, #cc00ff 100%);
+        }
+        
+        .ad-btn {
+            background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+            border: none;
+            padding: 15px 40px;
+            border-radius: 25px;
+            font-size: 20px;
+            font-weight: bold;
+            color: black;
+            cursor: pointer;
+            box-shadow: 0 0 15px #ffd700;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+            pointer-events: auto;
+            text-shadow: 0 0 5px white;
+        }
+        
+        .shop-btn {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+            border: none;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            font-size: 32px;
+            cursor: pointer;
+            box-shadow: 0 0 15px #ffd700;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            z-index: 50;
+            animation: shopPulse 2s infinite;
+        }
+        
+        @keyframes shopPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .shop-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            padding: 20px;
+            pointer-events: auto;
+            z-index: 100;
+        }
+        
+        .shop-title {
+            font-size: 32px;
+            font-weight: bold;
+            color: #ffd700;
+            margin-bottom: 20px;
+            margin-top: 60px;
+            text-shadow: 0 0 15px #ffd700;
+        }
+        
+        .shop-balance {
+            background: rgba(255, 215, 0, 0.2);
+            padding: 15px 30px;
+            border-radius: 20px;
+            color: #ffd700;
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            border: 2px solid #ffd700;
+        }
+        
+        .shop-items {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 100%;
+            max-width: 400px;
+            margin-bottom: 100px;
+        }
+        
+        .shop-item {
+            background: linear-gradient(135deg, rgba(0, 255, 255, 0.1) 0%, rgba(255, 0, 255, 0.1) 100%);
+            padding: 20px;
+            border-radius: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 2px solid #00ffff;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+        }
+        
+        .item-info {
+            flex: 1;
+        }
+        
+        .item-name {
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            margin-bottom: 5px;
+        }
+        
+        .item-price {
+            font-size: 18px;
+            color: #ffd700;
+            font-weight: bold;
+        }
+        
+        .item-purchase {
+            background: linear-gradient(135deg, #00ffff 0%, #00ccff 100%);
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 16px;
+        }
+        
+        .item-purchase:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px #00ffff;
+        }
+        
+        .shop-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #ff4444;
+            border: none;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            font-size: 28px;
+            color: white;
+            cursor: pointer;
+            pointer-events: auto;
+            box-shadow: 0 0 10px #ff4444;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        .achievement-popup {
+            position: absolute;
+            top: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 215, 0, 0.9);
+            padding: 15px 30px;
+            border-radius: 15px;
+            color: black;
+            font-size: 18px;
+            font-weight: bold;
+            border: 2px solid #ffd700;
+            box-shadow: 0 0 20px #ffd700;
+            z-index: 50;
+            animation: achievementPop 3s forwards;
+        }
+        
+        @keyframes achievementPop {
+            0% { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+            20% { opacity: 1; transform: translateX(-50%) translateY(0); }
+            80% { opacity: 1; transform: translateX(-50%) translateY(0); }
+            100% { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    
+    <div class="ui-layer">
+        <div class="hud">
+            <div class="score-display">分数: <span id="score">0</span></div>
+            <div class="combo-display">连击: <span id="combo">0</span></div>
+            <div class="coins-display">金币: <span id="coins">0</span></div>
+        </div>
+        
+        <div class="high-score">最高分: <span id="highScore">0</span></div>
+        <div class="combo-indicator" id="comboIndicator"></div>
+        
+        <button class="shop-btn" id="shopBtn">💎</button>
+    </div>
+    
+    <div class="start-screen" id="startScreen">
+        <div class="game-title">✨ 霓虹跳跃 ✨</div>
+        <div class="game-subtitle">控制发光球体在平台上跳跃<br>收集星星，达成连击<br>挑战你的极限反应！</div>
+        <button class="start-btn" id="startBtn">开始游戏</button>
+    </div>
+    
+    <div class="game-over-screen hidden" id="gameOverScreen">
+        <div class="game-over-title">💥 游戏结束 💥</div>
+        <div class="final-score">最终分数: <span id="finalScore">0</span></div>
+        <div class="final-combo">最高连击: <span id="finalCombo">0</span></div>
+        <div class="earned-coins">获得金币: +<span id="earnedCoins">0</span></div>
+        <button class="ad-btn" id="adBtn">看广告赚双倍金币 📺</button>
+        <div class="game-over-btns">
+            <button class="restart-btn" id="restartBtn">再来一局</button>
+            <button class="menu-btn" id="menuBtn">返回菜单</button>
+        </div>
+    </div>
+    
+    <div class="shop-screen hidden" id="shopScreen">
+        <button class="shop-close" id="shopClose">✕</button>
+        <div class="shop-title">💎 炫酷商城</div>
+        <div class="shop-balance">当前金币: <span id="shopBalance">0</span></div>
+        <div class="shop-items">
+            <div class="shop-item">
+                <div class="item-info">
+                    <div class="item-name">🌈 彩虹皮肤</div>
+                    <div class="item-price">1000 金币</div>
+                </div>
+                <button class="item-purchase" data-item="rainbow">购买</button>
+            </div>
+            <div class="shop-item">
+                <div class="item-info">
+                    <div class="item-name">💫 星光特效</div>
+                    <div class="item-price">800 金币</div>
+                </div>
+                <button class="item-purchase" data-item="star">购买</button>
+            </div>
+            <div class="shop-item">
+                <div class="item-info">
+                    <div class="item-name">🔥 火焰光环</div>
+                    <div class="item-price">1200 金币</div>
+                </div>
+                <button class="item-purchase" data-item="fire">购买</button>
+            </div>
+            <div class="shop-item">
+                <div class="item-info">
+                    <div class="item-name">⚡ 瞬移技能</div>
+                    <div class="item-price">600 金币</div>
+                </div>
+                <button class="item-purchase" data-item="teleport">购买</button>
+            </div>
+            <div class="shop-item">
+                <div class="item-info">
+                    <div class="item-name">🛡️ 护盾保护</div>
+                    <div class="item-price">1500 金币</div>
+                </div>
+                <button class="item-purchase" data-item="shield">购买</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let gameState = {
+            score: 0,
+            coins: parseInt(localStorage.getItem('neonGameCoins')) || 0,
+            highScore: parseInt(localStorage.getItem('neonGameHighScore')) || 0,
+            combo: 0,
+            maxCombo: 0,
+            isPlaying: false,
+            playerX: 0,
+            playerY: 0,
+            playerVelocityY: 0,
+            playerVelocityX: 0,
+            playerRadius: 20,
+            platforms: [],
+            stars: [],
+            obstacles: [],
+            particles: [],
+            gravity: 0.5,
+            jumpForce: -12,
+            platformSpeed: 2,
+            lastPlatformY: 0,
+            items: {
+                rainbow: false,
+                star: false,
+                fire: false,
+                teleport: false,
+                shield: false
+            },
+            shieldActive: false,
+            shieldTimer: 0,
+            teleportCooldown: 0,
+            achievements: [],
+            adEarnings: 0,
+            userEarnings: 0,
+            adWatched: false,
+            lastCollectTime: 0,
+            comboTimer: null
+        };
+        
+        const shopPrices = {
+            rainbow: 1000,
+            star: 800,
+            fire: 1200,
+            teleport: 600,
+            shield: 1500
+        };
+        
+        const achievements = {
+            first100: { name: "初露锋芒", desc: "首次达到100分", threshold: 100, unlocked: false },
+            first500: { name: "崭露头角", desc: "首次达到500分", threshold: 500, unlocked: false },
+            combo5: { name: "连击大师", desc: "达成5连击", threshold: 5, unlocked: false },
+            combo10: { name: "连击宗师", desc: "达成10连击", threshold: 10, unlocked: false },
+            coins1000: { name: "富豪", desc: "累计获得1000金币", threshold: 1000, unlocked: false }
+        };
+        
+        const savedAchievements = localStorage.getItem('neonGameAchievements');
+        if (savedAchievements) {
+            gameState.achievements = JSON.parse(savedAchievements);
+        }
+        
+        function initCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            gameState.playerX = canvas.width / 2;
+            gameState.playerY = canvas.height - 200;
+        }
+        
+        function createPlatform(y) {
+            const platform = {
+                x: Math.random() * (canvas.width - 100) + 50,
+                y: y,
+                width: Math.random() * 80 + 70,
+                height: 15,
+                color: `hsl(${Math.random() * 60 + 180}, 100%, 50%)`
+            };
+            gameState.platforms.push(platform);
+            return platform;
+        }
+        
+        function createStar() {
+            const star = {
+                x: Math.random() * (canvas.width - 60) + 30,
+                y: -30,
+                radius: 12,
+                color: `hsl(${Math.random() * 360}, 100%, 70%)`,
+                value: Math.floor(Math.random() * 3) + 1,
+                speed: gameState.platformSpeed * 0.8
+            };
+            gameState.stars.push(star);
+            return star;
+        }
+        
+        function createObstacle() {
+            const obstacle = {
+                x: Math.random() * (canvas.width - 60) + 30,
+                y: -40,
+                width: 30,
+                height: 30,
+                speed: gameState.platformSpeed * 1.2,
+                color: '#ff4444'
+            };
+            gameState.obstacles.push(obstacle);
+            return obstacle;
+        }
+        
+        function createParticles(x, y, color, count = 15) {
+            for (let i = 0; i < count; i++) {
+                gameState.particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 12,
+                    vy: (Math.random() - 0.5) * 12,
+                    life: 1.0,
+                    color: color,
+                    radius: Math.random() * 4 + 2
+                });
+            }
+        }
+        
+        function vibrate(pattern) {
+            if (navigator.vibrate) {
+                navigator.vibrate(pattern);
+            }
+        }
+        
+        function checkAchievement(type, value) {
+            const achievementKey = type + value;
+            if (!achievements[achievementKey] || achievements[achievementKey].unlocked) return;
+            
+            if (gameState.score >= value || gameState.combo >= value) {
+                achievements[achievementKey].unlocked = true;
+                gameState.achievements.push(achievementKey);
+                localStorage.setItem('neonGameAchievements', JSON.stringify(gameState.achievements));
+                
+                showAchievement(achievements[achievementKey]);
+            }
+        }
+        
+        function showAchievement(achievement) {
+            const popup = document.createElement('div');
+            popup.className = 'achievement-popup';
+            popup.innerHTML = `🏆 ${achievement.name}！<br>${achievement.desc}`;
+            document.body.appendChild(popup);
+            
+            setTimeout(() => {
+                popup.remove();
+            }, 3000);
+        }
+        
+        function update() {
+            if (!gameState.isPlaying) return;
+            
+            gameState.playerVelocityY += gameState.gravity;
+            gameState.playerY += gameState.playerVelocityY;
+            gameState.playerX += gameState.playerVelocityX;
+            
+            gameState.playerVelocityX *= 0.9;
+            
+            if (gameState.playerX < gameState.playerRadius) {
+                gameState.playerX = gameState.playerRadius;
+                gameState.playerVelocityX *= -0.8;
+            }
+            if (gameState.playerX > canvas.width - gameState.playerRadius) {
+                gameState.playerX = canvas.width - gameState.playerRadius;
+                gameState.playerVelocityX *= -0.8;
+            }
+            
+            if (gameState.playerY > canvas.height + 50) {
+                if (!gameState.shieldActive) {
+                    gameOver();
+                } else {
+                    gameState.playerY = 100;
+                    gameState.playerVelocityY = 0;
+                    gameState.shieldActive = false;
+                    createParticles(gameState.playerX, canvas.height, '#00ffff', 30);
+                }
+            }
+            
+            gameState.platforms.forEach((platform, index) => {
+                platform.y += gameState.platformSpeed;
+                
+                if (platform.y > canvas.height + 50) {
+                    gameState.platforms.splice(index, 1);
+                    createPlatform(-20);
+                }
+                
+                if (checkPlatformCollision(gameState.playerX, gameState.playerY, gameState.playerRadius,
+                                          platform.x, platform.y, platform.width, platform.height)) {
+                    if (gameState.playerVelocityY > 0) {
+                        gameState.playerY = platform.y - gameState.playerRadius;
+                        gameState.playerVelocityY = gameState.jumpForce;
+                        createParticles(gameState.playerX, platform.y, platform.color, 8);
+                        vibrate(50);
+                    }
+                }
+            });
+            
+            gameState.stars.forEach((star, index) => {
+                star.y += star.speed;
+                
+                if (star.y > canvas.height + 50) {
+                    gameState.stars.splice(index, 1);
+                    createStar();
+                    if (gameState.combo > 0) {
+                        showComboIndicator(gameState.combo);
+                        gameState.maxCombo = Math.max(gameState.maxCombo, gameState.combo);
+                    }
+                    gameState.combo = 0;
+                }
+                
+                if (checkCollisionCircle(gameState.playerX, gameState.playerY, gameState.playerRadius,
+                                        star.x, star.y, star.radius)) {
+                    const now = Date.now();
+                    if (now - gameState.lastCollectTime < 2000) {
+                        gameState.combo++;
+                        vibrate([50, 50, 50]);
+                    } else {
+                        gameState.combo = 1;
+                        vibrate(50);
+                    }
+                    gameState.lastCollectTime = now;
+                    
+                    const baseScore = star.value * 10;
+                    const comboBonus = Math.floor(baseScore * (gameState.combo * 0.2));
+                    const totalScore = baseScore + comboBonus;
+                    
+                    gameState.score += totalScore;
+                    gameState.coins += star.value * 5;
+                    
+                    createParticles(star.x, star.y, star.color, 20);
+                    gameState.stars.splice(index, 1);
+                    createStar();
+                    
+                    if (gameState.combo >= 3) {
+                        showComboIndicator(gameState.combo);
+                    }
+                    
+                    checkAchievement('combo', gameState.combo);
+                }
+            });
+            
+            gameState.obstacles.forEach((obstacle, index) => {
+                obstacle.y += obstacle.speed;
+                
+                if (obstacle.y > canvas.height + 50) {
+                    gameState.obstacles.splice(index, 1);
+                    if (Math.random() < 0.3) {
+                        createObstacle();
+                    }
+                }
+                
+                if (checkCollisionCircle(gameState.playerX, gameState.playerY, gameState.playerRadius,
+                                        obstacle.x + obstacle.width/2, obstacle.y + obstacle.height/2, 
+                                        obstacle.width/2)) {
+                    if (gameState.shieldActive) {
+                        gameState.shieldActive = false;
+                        gameState.obstacles.splice(index, 1);
+                        createParticles(obstacle.x, obstacle.y, obstacle.color, 25);
+                        vibrate([100, 50, 100]);
+                    } else {
+                        gameOver();
+                    }
+                }
+            });
+            
+            gameState.particles.forEach((particle, index) => {
+                particle.x += particle.vx;
+                particle.y += particle.vy;
+                particle.life -= 0.02;
+                particle.vy += 0.2;
+                if (particle.life <= 0) {
+                    gameState.particles.splice(index, 1);
+                }
+            });
+            
+            if (gameState.shieldActive) {
+                gameState.shieldTimer -= 16;
+                if (gameState.shieldTimer <= 0) {
+                    gameState.shieldActive = false;
+                }
+            }
+            
+            if (gameState.teleportCooldown > 0) {
+                gameState.teleportCooldown -= 16;
+            }
+            
+            updateUI();
+            
+            checkAchievement('first', gameState.score);
+        }
+        
+        function checkPlatformCollision(circleX, circleY, circleRadius, rectX, rectY, rectWidth, rectHeight) {
+            let closestX = Math.max(rectX, Math.min(circleX, rectX + rectWidth));
+            let closestY = Math.max(rectY, Math.min(circleY, rectY + rectHeight));
+            
+            let distanceX = circleX - closestX;
+            let distanceY = circleY - closestY;
+            
+            return (distanceX * distanceX + distanceY * distanceY) < (circleRadius * circleRadius);
+        }
+        
+        function checkCollisionCircle(x1, y1, r1, x2, y2, r2) {
+            let distance = Math.sqrt((x1 - x2) ** 2 + (y1 - y2) ** 2);
+            return distance < (r1 + r2);
+        }
+        
+        function showComboIndicator(combo) {
+            const indicator = document.getElementById('comboIndicator');
+            indicator.textContent = `COMBO x${combo}!`;
+            indicator.classList.add('active');
+            
+            setTimeout(() => {
+                indicator.classList.remove('active');
+            }, 500);
+        }
+        
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (!gameState.isPlaying) return;
+            
+            gameState.platforms.forEach(platform => {
+                ctx.fillStyle = platform.color;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = platform.color;
+                
+                ctx.beginPath();
+                ctx.roundRect(platform.x, platform.y, platform.width, platform.height, 5);
+                ctx.fill();
+                
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                ctx.shadowBlur = 0;
+            });
+            
+            gameState.stars.forEach(star => {
+                ctx.fillStyle = star.color;
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = star.color;
+                
+                ctx.beginPath();
+                for (let i = 0; i < 5; i++) {
+                    const angle = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+                    const px = star.x + Math.cos(angle) * star.radius;
+                    const py = star.y + Math.sin(angle) * star.radius;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.shadowBlur = 0;
+            });
+            
+            gameState.obstacles.forEach(obstacle => {
+                ctx.fillStyle = obstacle.color;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = obstacle.color;
+                
+                ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+                
+                ctx.fillStyle = 'white';
+                ctx.font = '20px Arial';
+                ctx.fillText('⚡', obstacle.x + 5, obstacle.y + 23);
+                
+                ctx.shadowBlur = 0;
+            });
+            
+            gameState.particles.forEach(particle => {
+                ctx.globalAlpha = particle.life;
+                ctx.fillStyle = particle.color;
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+            });
+            
+            let playerColor = '#00ffff';
+            let playerGlow = '#00ffff';
+            
+            if (gameState.items.rainbow) {
+                const time = Date.now() / 1000;
+                playerColor = `hsl(${(time * 60) % 360}, 100%, 60%)`;
+                playerGlow = playerColor;
+            } else if (gameState.items.fire) {
+                playerColor = '#ff6600';
+                playerGlow = '#ff3300';
+            }
+            
+            ctx.shadowBlur = 25;
+            ctx.shadowColor = playerGlow;
+            
+            ctx.beginPath();
+            ctx.arc(gameState.playerX, gameState.playerY, gameState.playerRadius, 0, Math.PI * 2);
+            ctx.fillStyle = playerColor;
+            ctx.fill();
+            
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            ctx.shadowBlur = 0;
+            
+            if (gameState.items.star) {
+                ctx.strokeStyle = '#ffd700';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 8; i++) {
+                    const angle = (Date.now() / 1000 + i * Math.PI / 4) % (Math.PI * 2);
+                    const distance = 40;
+                    const x = gameState.playerX + Math.cos(angle) * distance;
+                    const y = gameState.playerY + Math.sin(angle) * distance;
+                    ctx.beginPath();
+                    ctx.moveTo(gameState.playerX, gameState.playerY);
+                    ctx.lineTo(x, y);
+                    ctx.stroke();
+                }
+            }
+            
+            if (gameState.shieldActive) {
+                ctx.beginPath();
+                ctx.arc(gameState.playerX, gameState.playerY, gameState.playerRadius + 15, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(0, 255, 255, 0.8)';
+                ctx.lineWidth = 5;
+                ctx.stroke();
+            }
+            
+            ctx.fillStyle = 'black';
+            ctx.font = '16px Arial';
+            ctx.fillText('😎', gameState.playerX - 10, gameState.playerY + 6);
+        }
+        
+        function updateUI() {
+            document.getElementById('score').textContent = gameState.score;
+            document.getElementById('combo').textContent = gameState.combo;
+            document.getElementById('coins').textContent = gameState.coins;
+            document.getElementById('highScore').textContent = gameState.highScore;
+        }
+        
+        function gameOver() {
+            gameState.isPlaying = false;
+            vibrate([200, 100, 200]);
+            
+            if (gameState.score > gameState.highScore) {
+                gameState.highScore = gameState.score;
+                localStorage.setItem('neonGameHighScore', gameState.highScore);
+            }
+            
+            const baseReward = Math.floor(gameState.score / 10);
+            const earnedCoins = Math.min(baseReward, 3000);
+            gameState.coins += earnedCoins;
+            localStorage.setItem('neonGameCoins', gameState.coins);
+            
+            gameState.userEarnings = earnedCoins;
+            gameState.adEarnings = earnedCoins;
+            
+            sessionStorage.setItem('tempCoins', earnedCoins);
+            sessionStorage.setItem('tempAdEarnings', gameState.adEarnings);
+            sessionStorage.setItem('tempUserEarnings', gameState.userEarnings);
+            
+            document.getElementById('finalScore').textContent = gameState.score;
+            document.getElementById('finalCombo').textContent = gameState.maxCombo;
+            document.getElementById('earnedCoins').textContent = earnedCoins;
+            
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+            
+            createParticles(gameState.playerX, gameState.playerY, playerColor || '#00ffff', 50);
+        }
+        
+        function startGame() {
+            gameState.score = 0;
+            gameState.combo = 0;
+            gameState.maxCombo = 0;
+            gameState.platforms = [];
+            gameState.stars = [];
+            gameState.obstacles = [];
+            gameState.particles = [];
+            gameState.isPlaying = true;
+            gameState.playerX = canvas.width / 2;
+            gameState.playerY = canvas.height - 200;
+            gameState.playerVelocityY = 0;
+            gameState.playerVelocityX = 0;
+            gameState.shieldActive = false;
+            gameState.adWatched = false;
+            gameState.lastCollectTime = 0;
+            
+            for (let i = 0; i < 8; i++) {
+                const y = canvas.height - 150 - i * 120;
+                createPlatform(y);
+            }
+            
+            for (let i = 0; i < 3; i++) {
+                createStar();
+            }
+            
+            updateUI();
+            
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+        }
+        
+        function restartGame() {
+            startGame();
+        }
+        
+        function backToMenu() {
+            gameState.isPlaying = false;
+            
+            document.getElementById('startScreen').classList.remove('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+        }
+        
+        function watchAd() {
+            alert('📺 广告播放中...（30秒）\n\n广告播放完成后：\n✅ 你的金币翻倍\n✅ 开发者获得同等收益');
+            
+            setTimeout(() => {
+                const tempCoins = parseInt(sessionStorage.getItem('tempCoins')) || 0;
+                const tempAdEarnings = parseInt(sessionStorage.getItem('tempAdEarnings')) || 0;
+                
+                const bonusCoins = tempCoins;
+                gameState.coins += bonusCoins;
+                localStorage.setItem('neonGameCoins', gameState.coins);
+                updateUI();
+                
+                document.getElementById('earnedCoins').textContent = tempCoins + bonusCoins;
+                
+                alert('✅ 广告观看完成！\n\n🎉 你的奖励：+' + bonusCoins + ' 金币（双倍）\n💰 开发者收益：+' + tempAdEarnings + ' 金币\n\n感谢你的支持！');
+                
+                gameState.adWatched = true;
+                
+                console.log('广告收益分成记录:', {
+                    userEarnings: tempCoins + bonusCoins,
+                    developerEarnings: tempAdEarnings,
+                    timestamp: new Date().toISOString()
+                });
+            }, 2000);
+        }
+        
+        function openShop() {
+            document.getElementById('shopBalance').textContent = gameState.coins;
+            document.getElementById('shopScreen').classList.remove('hidden');
+            
+            document.querySelectorAll('.item-purchase').forEach(btn => {
+                const item = btn.dataset.item;
+                if (gameState.items[item]) {
+                    btn.textContent = '已购买';
+                    btn.disabled = true;
+                } else if (gameState.coins < shopPrices[item]) {
+                    btn.disabled = true;
+                } else {
+                    btn.disabled = false;
+                }
+            });
+        }
+        
+        function closeShop() {
+            document.getElementById('shopScreen').classList.add('hidden');
+        }
+        
+        function purchaseItem(item) {
+            if (gameState.coins >= shopPrices[item] && !gameState.items[item]) {
+                gameState.coins -= shopPrices[item];
+                gameState.items[item] = true;
+                localStorage.setItem('neonGameCoins', gameState.coins);
+                localStorage.setItem('neonGameItems', JSON.stringify(gameState.items));
+                
+                if (item === 'shield') {
+                    gameState.shieldActive = true;
+                    gameState.shieldTimer = 5000;
+                }
+                
+                updateUI();
+                openShop();
+                
+                vibrate([100, 50, 100]);
+                alert('购买成功！已启用 ' + item);
+            }
+        }
+        
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (!gameState.isPlaying) return;
+            
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const touchX = touch.clientX - rect.left;
+            
+            if (touchX < gameState.playerX) {
+                gameState.playerVelocityX = -8;
+            } else {
+                gameState.playerVelocityX = 8;
+            }
+            
+            if (gameState.items.teleport && gameState.teleportCooldown <= 0) {
+                gameState.playerX = touchX;
+                gameState.teleportCooldown = 2000;
+                createParticles(gameState.playerX, gameState.playerY, '#00ffff', 20);
+                vibrate(50);
+            }
+        });
+        
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (!gameState.isPlaying) return;
+            
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const touchX = touch.clientX - rect.left;
+            
+            const diff = touchX - gameState.playerX;
+            gameState.playerVelocityX = diff * 0.1;
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (!gameState.isPlaying) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            
+            const diff = mouseX - gameState.playerX;
+            gameState.playerVelocityX = diff * 0.15;
+        });
+        
+        canvas.addEventListener('click', (e) => {
+            if (!gameState.isPlaying) return;
+            
+            if (gameState.items.teleport && gameState.teleportCooldown <= 0) {
+                const rect = canvas.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                
+                gameState.playerX = clickX;
+                gameState.teleportCooldown = 2000;
+                createParticles(gameState.playerX, gameState.playerY, '#00ffff', 20);
+                vibrate(50);
+            }
+        });
+        
+        window.addEventListener('resize', initCanvas);
+        
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', restartGame);
+        document.getElementById('menuBtn').addEventListener('click', backToMenu);
+        document.getElementById('shopBtn').addEventListener('click', openShop);
+        document.getElementById('shopClose').addEventListener('click', closeShop);
+        document.getElementById('adBtn').addEventListener('click', watchAd);
+        
+        document.querySelectorAll('.item-purchase').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const item = e.target.dataset.item;
+                purchaseItem(item);
+            });
+        });
+        
+        initCanvas();
+        gameLoop();
+        
+        const savedItems = localStorage.getItem('neonGameItems');
+        if (savedItems) {
+            gameState.items = JSON.parse(savedItems);
+        }
+    </script>
+</body>
+</html>
+
